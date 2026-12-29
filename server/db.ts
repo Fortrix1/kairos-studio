@@ -21,14 +21,68 @@ function isReadStatement(query: unknown): boolean {
   return typeof sql === "string" && /^\s*(select|show)\b/i.test(sql);
 }
 
-function createDb(uri: string) {
-  const pool = mysql.createPool({
-    uri,
+/**
+ * Parse DATABASE_URL explicitly instead of passing it to mysql2 as `uri`.
+ *
+ * Why: mysql2's URI parser is fragile with TiDB Cloud URLs pasted from the
+ * console — passwords containing `@`, `#`, `%`, `+` etc. break host/user
+ * parsing, and TiDB Starter usernames must include the per-instance prefix
+ * (`<prefix>.root`). Parsing here lets us:
+ *  - decodeURIComponent the user/password (fixes special-char passwords),
+ *  - accept a bare `root` user plus TIDB_USER_PREFIX on Render, or derive
+ *    nothing and use the URL user as-is when it already has a dot,
+ *  - always enable TLS for TiDB public endpoints (4000) unless disabled.
+ */
+function parseDatabaseUrl(raw: string): mysql.PoolOptions {
+  const url = new URL(raw.trim());
+  const database = decodeURIComponent(url.pathname.replace(/^\//, "")) || undefined;
+  let user = decodeURIComponent(url.username || "root");
+  const password = decodeURIComponent(url.password || "");
+  const host = url.hostname;
+  const port = url.port ? Number(url.port) : 3306;
+
+  // TiDB Cloud Starter: username must be "<prefix>.root". If the pasted URL
+  // only has "root", prepend TIDB_USER_PREFIX (Render env) when provided.
+  const prefix = (process.env.TIDB_USER_PREFIX ?? "").trim();
+  if (prefix && user === "root") user = `${prefix}.root`;
+  else if (prefix && !user.includes(".")) user = `${prefix}.${user}`;
+
+  const isTiDbPort = port === 4000;
+  const tlsDisabled = process.env.DATABASE_TLS === "false";
+  const urlHasSsl = url.searchParams.has("ssl");
+
+  const opts: mysql.PoolOptions = {
+    host,
+    port,
+    user,
+    password: password || undefined,
+    database,
     connectionLimit: 10,
     // mysql2 closes idle connections only when maxIdle is below connectionLimit.
     maxIdle: 5,
     idleTimeout: IDLE_TIMEOUT_MS,
-  });
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
+  };
+
+  // TiDB public endpoints (port 4000) require TLS. Respect an explicit
+  // ?ssl=... in the URL; otherwise enable TLSv1.2 for TiDB ports / hosts.
+  if (!tlsDisabled && !urlHasSsl && (isTiDbPort || /\.tidbcloud\.com$/i.test(host) || /\.tidb\.com$/i.test(host))) {
+    opts.ssl = { minVersion: "TLSv1.2" };
+  } else if (!tlsDisabled && urlHasSsl) {
+    try {
+      const parsedSsl = JSON.parse(url.searchParams.get("ssl") ?? "{}");
+      if (parsedSsl && typeof parsedSsl === "object") opts.ssl = parsedSsl;
+    } catch {
+      opts.ssl = { minVersion: "TLSv1.2" };
+    }
+  }
+
+  return opts;
+}
+
+function createDb(uri: string) {
+  const pool = mysql.createPool(parseDatabaseUrl(uri));
 
   // Retry a read once on another connection when its connection was lost.
   // Writes are not retried: a lost connection cannot tell whether they applied.
