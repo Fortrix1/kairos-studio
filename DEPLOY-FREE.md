@@ -1,4 +1,4 @@
-# Kairos Studio — Free Deployment Guide (GitHub + Render + Oracle n8n)
+# Kairos Studio — Free Deployment Guide (GitHub + Render + Render n8n)
 
 Everything below is free-tier friendly. Total monthly cost: **$0** (within free quotas).
 
@@ -9,7 +9,7 @@ Everything below is free-tier friendly. Total monthly cost: **$0** (within free 
 | Code | **GitHub** (private repo) | Single source of truth; Render deploys from it |
 | Website + backend + database API | **Render** (Docker web service, free) | This app has a server + database, so Netlify/Vercel (static-only) can't run it alone. Render runs the included `Dockerfile` as-is. |
 | Database | **Aiven for MySQL** (free tier) | Free MySQL that Render can reach. Stores sessions, clicks, leads, contacts. |
-| Email engine | **n8n on Oracle Cloud Free VM** + Cloudflare Tunnel | n8n needs a always-on server with Docker; Oracle's free VM is the classic $0 option. The tunnel gives it a public HTTPS address for free. |
+| Email engine | **n8n on Render** (official template) — no Oracle needed | Same Render account you already use for the site. No VM signup, no tunnel URL changing. Free tier sleeps when idle and its free Postgres expires after 30 days — fine for demos/testing, upgrade later for clients. |
 | AI writing | Anthropic API (`claude-haiku-4-5`) | Only paid item, pennies per demo. Set `ANTHROPIC_API_KEY` on the n8n server. |
 | Sending | Gmail SMTP + app password | Free with any Gmail account. |
 
@@ -32,6 +32,21 @@ git branch -M main
 git remote add origin https://github.com/YOURNAME/kairos-studio.git
 git push -u origin main
 ```
+
+> **Fix if push says `Repository not found` / `remote origin already exists`:**
+> You ran `git remote add origin ...YOURNAME...` first, so a second
+> `git remote add` will always fail. Replace the URL instead, and make
+> sure the repo actually exists on GitHub first (step 2, same name/owner):
+>
+> ```bash
+> git remote set-url origin https://github.com/Fortrix1/kairos-studio.git
+> git push -u origin main
+> ```
+>
+> `Repository not found` on push almost always means: the repo
+> `Fortrix1/kairos-studio` does not exist yet on GitHub, or you're signed
+> in as a different GitHub user in the browser/token prompt. Create it
+> in step 2, then push again.
 
 (Or use GitHub Desktop: "Add local repository" → "Publish repository".)
 
@@ -69,49 +84,44 @@ Never commit `.env` — it's already git-ignored. Double-check no `.env` file is
 Free-tier note: Render free services sleep after ~15 min idle and wake in ~50s on
 the next visit. Fine for demos; upgrade later if clients complain.
 
-## Part 4 — Run the email engine (n8n on Oracle Free VM)
+## Part 4 — Run the email engine (n8n on Render — no Oracle)
 
-1. Sign up at oracle.com/cloud/free → create a **VM instance** (Ampere ARM
-   `VM.Standard.A1.Flex` 2 OCPU / 12 GB, or Micro x86 if A1 is full) with an SSH key.
-2. SSH in and install Docker:
+Render has an official n8n template. This uses your existing Render
+account — no new signup, no card, no VM.
 
-```bash
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker $USER   # then log out/in
-```
+1. Open github.com/render-examples/n8n → **Use this template →
+   Create a new repository** → name it `kairos-n8n` → Create.
+2. In Render → **New + → Blueprint** → connect the `kairos-n8n` repo →
+   **Deploy Blueprint**. This creates two free resources:
+   - the n8n web service (`n8nio/n8n` Docker image)
+   - a Render Postgres database to store n8n workflows (persistent
+     disks on Render require a paid plan, so Postgres is the free path)
+3. When both are ready, open the n8n web service — its URL at the top
+   looks like `https://kairos-n8n-xxxx.onrender.com`. Visit it and
+   create your n8n owner account.
+4. On that n8n service → **Environment**, add:
+   - `WEBHOOK_URL` = `https://kairos-n8n-xxxx.onrender.com/` (your n8n URL above)
+   - `ANTHROPIC_API_KEY` = `sk-ant-...`
+   Then **Save and deploy**.
 
-3. Create `docker-compose.yml`:
+> Free-tier honesty: the free n8n service sleeps after ~15 min idle
+> (first webhook after idle takes ~50s to wake — usually still fine),
+> and free Render Postgres **expires after 30 days**. For a live demo
+> today that's $0 and fine. Before real clients, upgrade n8n to the
+> `1c-2g` plan and its database to the smallest paid Postgres
+> (Render's own guide recommends this). See Troubleshooting for a
+> $0 keep-alive trick.
 
-```yaml
-services:
-  n8n:
-    image: n8nio/n8n:latest
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:5678:5678"
-    environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - N8N_HOST=0.0.0.0
-    volumes:
-      - n8n_data:/home/node/.n8n
-volumes:
-  n8n_data:
-```
-
-4. `ANTHROPIC_API_KEY=sk-ant-... docker compose up -d`
-5. Open a tunnel to it (no ports to open on Oracle, no domain needed):
-
-```bash
-cloudflared tunnel --url http://localhost:5678
-```
-
-   You'll get `https://something.trycloudflare.com` — this is your engine address.
-   (Quick tunnels change address each restart; for a permanent one, attach a free
-   Cloudflare domain later — see Troubleshooting.)
+**No-signup alternative (test today on your own PC):** run n8n locally
+(`npx n8n` or Docker Desktop), expose it with
+`cloudflared tunnel --url http://localhost:5678`, and use that
+`trycloudflare.com` address as `N8N_WEBHOOK_BASE`. Works perfectly
+while your PC is on — great for your first test. The Render option
+above is better when you show clients without your PC running.
 
 ## Part 5 — Connect engine to site
 
-1. In n8n (via the tunnel URL): **Workflows → Import from File** →
+1. In n8n (open your n8n Render URL from Part 4): **Workflows → Import from File** →
    `n8n-workflow-leadloop.json` (in this repo).
 2. Open the **Config** node:
    - `BRAND_EMAIL` = your sending Gmail
@@ -120,8 +130,10 @@ cloudflared tunnel --url http://localhost:5678
 3. On `Send E1/E2/E3`, set the Gmail SMTP credential (Gmail → app password:
    myaccount.google.com/apppasswords, needs 2-Step Verification on).
 4. **Activate** the workflow (top-right toggle).
-5. On Render → Environment: add
-   `N8N_WEBHOOK_BASE=https://something.trycloudflare.com`
+5. On Render → your **Kairos site** service → Environment: add
+   `N8N_WEBHOOK_BASE=https://kairos-n8n-xxxx.onrender.com`
+   (use your n8n Render URL from Part 4 — note: this goes on the
+   *site* service, not the n8n service)
    then **Manual Deploy → Deploy latest commit** (or just save — Render restarts).
 
 ## Part 6 — Test the whole loop (your own email only!)
@@ -132,23 +144,29 @@ cloudflared tunnel --url http://localhost:5678
    the product you clicked + a similar one. Follow-ups at ~4 min and ~10 min.
 4. Return to the pitch page — your lead is at the top of the dashboard.
 
-If Email #1 doesn't arrive, check in order: workflow **Active**? tunnel still
-running with the same URL? `ANTHROPIC_API_KEY` set on the n8n server? Gmail
-credential valid? Render env var saved + redeployed?
+If Email #1 doesn't arrive, check in order: workflow **Active**?
+`WEBHOOK_URL` set on the n8n service? `ANTHROPIC_API_KEY` set?
+Gmail credential valid? `N8N_WEBHOOK_BASE` saved on the *site*
+service + redeployed? (First call after idle may just be the free
+service waking up — wait ~1 minute and retry once.)
 
 ## Costs & limits (all $0 within free tiers)
 
 - GitHub private repo: free
 - Render free web service: sleeps when idle; 750 build hours/month
 - Aiven free MySQL: 1 GB storage — plenty for demo leads
-- Oracle Free VM: always-free tier (may need a card for verification, no charge)
-- Cloudflare quick tunnel: free, URL changes on restart
+- Render free n8n service + free Postgres: $0, but the free Postgres
+  expires after 30 days and the service sleeps when idle
 - Anthropic: pay-per-use, ~fractions of a cent per email
 
 ## Later upgrades (optional)
 
-- Permanent tunnel URL: Cloudflare Zero Trust tunnel + your own free domain
-  (e.g. a free `.duckdns.org` or a $10/yr domain) → set `N8N_WEBHOOK_BASE` once.
+- $0 keep-alive: ping your n8n URL every few minutes with a free
+  uptime checker (e.g. UptimeRobot free tier) so Render doesn't put
+  it to sleep — eats into the 750 free instance-hours/month, fine
+  for demo volume.
+- Permanent always-on: upgrade n8n to Render `1c-2g` (~$25/mo) +
+  smallest paid Postgres, or revisit a cheap VPS later.
 - Render paid instance ($7/mo) to stop sleeping.
 - Custom domain on Render: Settings → Custom Domains (free SSL included).
 - Production email timing: change Config waits to e.g. 2 min / 1 day / 3 days.
@@ -158,7 +176,14 @@ credential valid? Render env var saved + redeployed?
 - **Site loads but dashboard empty / leads don't save:** `DATABASE_URL` wrong or
   migrations not run (Part 3 step 6). Check Render → Logs.
 - **Emails never arrive but site works:** engine not connected — see Part 6 checklist.
-- **Tunnel URL changed:** update `N8N_WEBHOOK_BASE` on Render and redeploy.
+- **n8n URL changed (local tunnel only):** update `N8N_WEBHOOK_BASE`
+  on the site service and redeploy. (Render n8n URL is stable.)
+- **Push fails `Repository not found`:** create `Fortrix1/kairos-studio`
+  on GitHub first, then `git remote set-url origin https://github.com/Fortrix1/kairos-studio.git`
+  (don't use `git remote add` twice — origin already exists).
+- **n8n free Postgres expired (day 30+):** recreate the Blueprint
+  resources or upgrade the database plan in Render; re-import the
+  workflow JSON (Part 5) afterwards.
 - **Render build fails on `pnpm install`:** make sure `pnpm-lock.yaml` and
   `patches/` folder were committed (they're in the zip).
 - **n8n data store `leaddemo` missing:** the imported nodes create/select it;
