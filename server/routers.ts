@@ -34,6 +34,13 @@ function forwardToEngine(path: string, body: unknown) {
 
 const demoKind = z.enum(["roofing", "ecommerce"]);
 
+/** Mask an email for the public dashboard feed: ka***@gmail.com (first 2 chars + domain). */
+function maskEmail(email: string): string {
+  const at = email.indexOf("@");
+  if (at < 1) return "***";
+  return `${email.slice(0, 2)}***@${email.slice(at + 1)}`;
+}
+
 async function seedIfEmpty() {
   const existing = await listLeads(25);
   if (existing.some((r) => r.sessionId.startsWith("seed-"))) return;
@@ -186,7 +193,10 @@ export const appRouter = router({
         id: r.id,
         demo: r.demo as DemoKind,
         name: r.name,
-        email: r.email,
+        // Never send the full email to the browser — public dashboard only.
+        // Full addresses stay in the database for the owner / n8n engine.
+        email: maskEmail(r.email),
+        emailMasked: maskEmail(r.email),
         primaryItemId: r.primaryItemId,
         similarItemId: r.similarItemId,
         viewedItemIds: (r.viewedItemIds as string[] | null) ?? [],

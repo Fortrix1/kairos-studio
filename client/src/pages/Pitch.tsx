@@ -37,6 +37,17 @@ function timeAgo(iso: string | null): string {
   return `${Math.floor(m / 60)}h ago`;
 }
 
+/** Mask an email for public display: ka***@gmail.com — first 2 chars + domain only. */
+function maskEmail(email: string | null | undefined): string {
+  if (!email) return "—";
+  const at = email.indexOf("@");
+  if (at < 1) return "***";
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const visible = local.slice(0, 2);
+  return `${visible}***@${domain}`;
+}
+
 /** Live recovered-leads feed — polls the server every 5 seconds. */
 function LiveDashboard() {
   const { data } = trpc.leads.list.useQuery(undefined, {
@@ -87,11 +98,11 @@ function LiveDashboard() {
             )}
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold">
-              {(lead.email || "?").charAt(0).toUpperCase()}
+              {(lead.emailMasked || lead.email || "?").charAt(0).toUpperCase()}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">
-                {lead.email}
+                {lead.emailMasked ?? maskEmail(lead.email)}
                 {lead.name && <span className="ml-2 font-normal text-zinc-400">{lead.name}</span>}
               </p>
               <p className="truncate text-xs text-zinc-400">
