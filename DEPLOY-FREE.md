@@ -8,7 +8,7 @@ Everything below is free-tier friendly. Total monthly cost: **$0** (within free 
 |---|---|---|
 | Code | **GitHub** (private repo) | Single source of truth; Render deploys from it |
 | Website + backend + database API | **Render** (Docker web service, free) | This app has a server + database, so Netlify/Vercel (static-only) can't run it alone. Render runs the included `Dockerfile` as-is. |
-| Database | **Aiven for MySQL** (free tier) | Free MySQL that Render can reach. Stores sessions, clicks, leads, contacts. |
+| Database | **TiDB Cloud Serverless** (free tier) | Free MySQL-compatible database that Render can reach. Stores sessions, clicks, leads, contacts. (Aiven retired its free MySQL tier in Nov 2026 — do not use Aiven.) |
 | Email engine | **n8n on Render** (official template) — no Oracle needed | Same Render account you already use for the site. No VM signup, no tunnel URL changing. Free tier sleeps when idle and its free Postgres expires after 30 days — fine for demos/testing, upgrade later for clients. |
 | AI writing | Anthropic API (`claude-haiku-4-5`) | Only paid item, pennies per demo. Set `ANTHROPIC_API_KEY` on the n8n server. |
 | Sending | Gmail SMTP + app password | Free with any Gmail account. |
@@ -52,13 +52,27 @@ git push -u origin main
 
 Never commit `.env` — it's already git-ignored. Double-check no `.env` file is in the zip you push.
 
-## Part 2 — Create the free database (Aiven MySQL)
+## Part 2 — Create the free database (TiDB Cloud Serverless)
 
-1. Sign up at aiven.io (free plan, no card for the free tier).
-2. **Create service → MySQL** → free "Hobbyist" plan → pick a region near you → Create.
-3. Wait until status is **Running**, then open the service → copy the
-   **connection URI** (looks like `mysql://user:pass@host:port/dbname`).
-   This is your `DATABASE_URL`. Keep it secret.
+1. Sign up at tidbcloud.com (sign in with GitHub or Google; no card needed
+   for the free tier).
+2. **Create a cluster** → **Serverless** tier (free) → pick a region close
+   to you and to your Render region (Part 3) → Create. Wait until it is ready.
+3. Open the cluster → **Connect** → choose **Public endpoint** (Render
+   connects over the public internet) and copy the connection details.
+4. Build your `DATABASE_URL` like this:
+   `mysql://USER:PASSWORD@HOST:4000/DATABASE`
+   - `USER` is shown by TiDB (it may look like `xxxx.root`)
+   - `DATABASE` — create one named `kairos` in the TiDB SQL editor / web
+     console if the default database name doesn't work; our migrations
+     create the tables inside whatever database the URL points to.
+   - If your password has special characters (`@ # %` etc.), TiDB's
+     "connect with connection string" view gives a ready-made URL — copy
+     that instead of typing your own.
+   This is your `DATABASE_URL`. Keep it secret — never share it or commit it.
+5. Free quota (per TiDB pricing page): first 5 Starter instances per
+   organization get a monthly free quota (5 GiB row storage + 50M request
+   units each). Our demo volume uses a tiny fraction of that.
 
 ## Part 3 — Deploy the site on Render
 
@@ -70,7 +84,7 @@ Never commit `.env` — it's already git-ignored. Double-check no `.env` file is
    - **Instance type:** Free
    - **Health check path:** `/api/health`
 4. **Environment variables** (Render → Environment):
-   - `DATABASE_URL` = the Aiven URI from Part 2
+   - `DATABASE_URL` = the TiDB connection URL from Part 2
    - `NODE_ENV` = `production` (already in Dockerfile, set anyway)
    - `N8N_WEBHOOK_BASE` = leave unset for now (preview-only mode); add in Part 5.
 5. **Create Web Service.** First build takes ~5 minutes.
@@ -154,7 +168,8 @@ service waking up — wait ~1 minute and retry once.)
 
 - GitHub private repo: free
 - Render free web service: sleeps when idle; 750 build hours/month
-- Aiven free MySQL: 1 GB storage — plenty for demo leads
+- TiDB Cloud Serverless free quota: 5 GiB storage per instance — plenty
+  for demo leads
 - Render free n8n service + free Postgres: $0, but the free Postgres
   expires after 30 days and the service sleeps when idle
 - Anthropic: pay-per-use, ~fractions of a cent per email

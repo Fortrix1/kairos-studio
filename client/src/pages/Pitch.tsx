@@ -48,6 +48,27 @@ function maskEmail(email: string | null | undefined): string {
   return `${visible}***@${domain}`;
 }
 
+function recoveryEmail(lead: {
+  demo: DemoKind;
+  name: string | null;
+  primaryItemId: string | null;
+  similarItemId: string | null;
+}) {
+  const firstName = lead.name?.split(" ")[0] || "there";
+  const primary = itemName(lead.demo, lead.primaryItemId);
+  const similar = itemName(lead.demo, lead.similarItemId);
+  const isStore = lead.demo === "ecommerce";
+  return {
+    sender: isStore ? "Sam from Northwind Supply" : "Dana from Apex Roofing",
+    subject: isStore
+      ? `Still considering the ${primary}?`
+      : `A quick question about your ${primary}`,
+    body: isStore
+      ? `Hi ${firstName},\n\nYou were looking at the ${primary} on our site earlier. A quick note: it is one of our most popular options for everyday use, and the ${similar} is worth comparing if you want a different fit.\n\nYour 15% welcome offer is still available with code WELCOME15.\n\nAre you mainly comparing comfort, price, or delivery time?\n\nSam\nNorthwind Supply`
+      : `Hi ${firstName},\n\nYou were looking at our ${primary} options earlier. The right choice usually depends on the roof's age, your home's design, and whether you want a repair, coating, or full replacement.\n\nIf you are still comparing options, the ${similar} may be worth a look too.\n\nWould a free inspection and written quote help you compare the next step?\n\nDana\nApex Roofing`,
+  };
+}
+
 /** Live recovered-leads feed — polls the server every 5 seconds. */
 function LiveDashboard() {
   const { data } = trpc.leads.list.useQuery(undefined, {
@@ -61,7 +82,10 @@ function LiveDashboard() {
   }, []);
 
   const leads = data ?? [];
+  const [selectedLeadId, setSelectedLeadId] = useState<number | null>(null);
   const weekCount = leads.length;
+  const selectedLead = leads.find((lead) => lead.id === selectedLeadId) ?? null;
+  const selectedEmail = selectedLead ? recoveryEmail(selectedLead) : null;
 
   return (
     <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 text-white shadow-2xl">
@@ -90,10 +114,12 @@ function LiveDashboard() {
           </p>
         )}
         {leads.map((lead, idx) => (
-          <div
+          <button
             key={lead.id}
+            type="button"
+            onClick={() => setSelectedLeadId(lead.id)}
             className={cn(
-              "flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5",
+              "flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 text-left transition hover:bg-white/10",
               idx === 0 && "bg-orange-500/10",
             )}
           >
@@ -136,12 +162,53 @@ function LiveDashboard() {
                 {timeAgo(lead.createdAt)}
               </span>
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
+      {selectedLead && selectedEmail && (
+        <div className="border-t border-orange-400/30 bg-orange-500/10 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.2em] text-orange-300 uppercase">Recovery email preview</p>
+              <h3 className="mt-1 text-lg font-bold">What this visitor would receive next</h3>
+              <p className="mt-1 text-xs text-zinc-400">Personalized from the service or product they viewed.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedLeadId(null)}
+              className="rounded-full p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+              aria-label="Close email preview"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[0.75fr_1.25fr]">
+            <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-4 text-sm">
+              <p className="text-xs font-bold tracking-wider text-zinc-500 uppercase">Lead details</p>
+              <p className="mt-3 font-semibold text-white">{selectedLead.emailMasked ?? maskEmail(selectedLead.email)}</p>
+              {selectedLead.name && <p className="mt-1 text-zinc-400">{selectedLead.name}</p>}
+              <div className="mt-4 space-y-2 text-xs text-zinc-400">
+                <p>Viewed: <span className="text-zinc-200">{itemName(selectedLead.demo, selectedLead.primaryItemId)}</span></p>
+                <p>Compared with: <span className="text-zinc-200">{itemName(selectedLead.demo, selectedLead.similarItemId)}</span></p>
+                <p>Sequence: <span className="text-emerald-300">3 follow-ups prepared</span></p>
+              </div>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-xl">
+              <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3">
+                <p className="text-xs font-semibold text-zinc-500">From: {selectedEmail.sender}</p>
+                <p className="mt-1 text-sm font-bold">{selectedEmail.subject}</p>
+                <p className="mt-1 text-xs text-zinc-400">To: {selectedLead.emailMasked ?? maskEmail(selectedLead.email)}</p>
+              </div>
+              <p className="whitespace-pre-line px-4 py-4 text-sm leading-relaxed text-zinc-700">{selectedEmail.body}</p>
+              <div className="border-t border-zinc-100 px-4 py-3 text-[11px] text-zinc-400">Example recovery email — preview only</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="border-t border-white/10 px-5 py-3 text-xs text-zinc-500">
-        Your demo captures appear here at the top, tagged with how fast they converted —{" "}
+        Click any lead to open its personalized recovery email preview. Your demo captures appear here at the top, tagged with how fast they converted —{" "}
         <span className="text-zinc-300">that's the click trail, made visible.</span>
         <span className="sr-only">{now}</span>
       </div>

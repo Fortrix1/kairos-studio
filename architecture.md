@@ -20,7 +20,8 @@ e-commerce brands. One codebase, three experiences:
    + similar item from the hardcoded similarity map (`shared/catalog.ts`), and
    builds a 3-email sequence from fixed templates filled with product facts.
 4. The lead row (email, viewed count, last item, responded-in-seconds) appears on
-   the pitch-page dashboard, polled every 5s.
+   the pitch-page dashboard, polled every 5s. Clicking a row opens a masked lead
+   summary and a product-specific recovery-email preview.
 
 In production the same events go to an n8n webhook chain (`/track` + `/capture`)
 with an LLM filling phrasing and Gmail sending on timers — the site is just an

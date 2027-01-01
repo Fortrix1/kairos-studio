@@ -11,7 +11,7 @@
   - Email #1 (~45s) references primary + similar product; #2 (~4 min) alternative
     angle; #3 soft close. Templates with variables + similarity map defined first.
   - Pitch-page dashboard shows recovered lead: email, viewed count, last item,
-    response time.
+    response time, and a clickable personalized recovery-email preview.
   - Pricing section with "Book a call" (Calendly placeholder link to be replaced).
 - Don't over-claim: reference browsing lightly, once per email.
 

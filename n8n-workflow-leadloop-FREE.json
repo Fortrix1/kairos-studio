@@ -1,0 +1,614 @@
+{
+  "name": "LeadLoop Engine (Kairos) FREE",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a",
+              "name": "DEMO_MODE",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "b",
+              "name": "WAIT1_SEC",
+              "value": 45,
+              "type": "number"
+            },
+            {
+              "id": "c",
+              "name": "WAIT2_MIN",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "d",
+              "name": "WAIT3_MIN",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "e",
+              "name": "MODEL",
+              "value": "claude-haiku-4-5",
+              "type": "string"
+            },
+            {
+              "id": "g",
+              "name": "BRAND_EMAIL",
+              "value": "REPLACE@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "h",
+              "name": "BOOKING_LINK",
+              "value": "https://calendly.com/REPLACE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "track",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-track",
+      "name": "Webhook Track",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "storeId": {
+          "__rl": true,
+          "value": "leaddemo",
+          "mode": "name"
+        },
+        "operation": "create",
+        "fields": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "kind": "click",
+            "session_id": "={{ $json.body.session_id }}",
+            "product_id": "={{ $json.body.product_id }}",
+            "page": "={{ $json.body.demo || '' }}",
+            "ts": "={{ $json.body.ts }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "save-click",
+      "name": "Save Click",
+      "type": "n8n-nodes-base.dataStore",
+      "typeVersion": 1,
+      "position": [
+        220,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "capture",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-capture",
+      "name": "Webhook Capture",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "storeId": {
+          "__rl": true,
+          "value": "leaddemo",
+          "mode": "name"
+        },
+        "operation": "getMany",
+        "filters": {
+          "filters": [
+            {
+              "fieldName": "kind",
+              "operator": "eq",
+              "fieldValue": "click"
+            },
+            {
+              "fieldName": "session_id",
+              "operator": "eq",
+              "fieldValue": "={{ $('Webhook Capture').item.json.body.session_id }}"
+            }
+          ]
+        }
+      },
+      "id": "get-clicks",
+      "name": "Get Clicks",
+      "type": "n8n-nodes-base.dataStore",
+      "typeVersion": 1,
+      "position": [
+        220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const SIMILAR = {\n  \"metal-roof\":      [\"shingles-premium\", \"metal-coating\"],\n  \"shingles-premium\":[\"metal-roof\", \"clay-tile\"],\n  \"clay-tile\":       [\"metal-roof\", \"shingles-premium\"],\n  \"flat-membrane\":   [\"metal-coating\", \"shingles-premium\"],\n  \"metal-coating\":   [\"metal-roof\", \"flat-membrane\"],\n  \"velocity-runner\": [\"court-classic\", \"trail-blazer\"],\n  \"court-classic\":   [\"velocity-runner\", \"trail-blazer\"],\n  \"trail-blazer\":    [\"velocity-runner\", \"backpack-25l\"],\n  \"backpack-25l\":    [\"headphones-aurora\", \"trail-blazer\"],\n  \"headphones-aurora\": [\"backpack-25l\", \"velocity-runner\"]\n};\nconst NAMES = {\n  \"metal-roof\": \"Standing Seam Metal Roof\",\n  \"shingles-premium\": \"Architectural Shingles\",\n  \"clay-tile\": \"Clay Tile Roof\",\n  \"flat-membrane\": \"Flat Roof Membrane (TPO)\",\n  \"metal-coating\": \"Metal Roof Coating\",\n  \"velocity-runner\": \"Velocity Runner\",\n  \"court-classic\": \"Court Classic\",\n  \"trail-blazer\": \"Trail Blazer GTX\",\n  \"backpack-25l\": \"Everyday Backpack 25L\",\n  \"headphones-aurora\": \"Aurora Wireless Headphones\"\n};\nconst BRANDS = {\n  roofing:    { site: \"Apex Roofing\",     who: \"Dana\" },\n  ecommerce:  { site: \"Northwind Supply\", who: \"Sam\" }\n};\nconst sess = $('Webhook Capture').item.json.body.session_id;\nconst body = $('Webhook Capture').item.json.body;\nconst brand = BRANDS[body.demo] || BRANDS.roofing;\nconst clicks = $input.all().map(i => i.json).filter(r => r.kind === 'click' && r.session_id === sess).sort((a, b) => a.ts - b.ts);\nconst primary = clicks.length ? clicks[clicks.length - 1].product_id : (body.last_product || 'metal-roof');\nconst list = clicks.length ? [...new Set(clicks.map(c => c.product_id))] : [primary];\nconst sim = (SIMILAR[primary] || ['metal-coating'])[0];\nreturn [{ json: {\n  email: body.email, name: body.name || '',\n  site: brand.site, who: brand.who,\n  primary, primary_name: NAMES[primary] || primary, similar, similar_name: NAMES[sim] || sim,\n  product_list_names: list.map(p => NAMES[p] || p), product_count: list.length,\n  capture_ts: body.ts\n}}];"
+      },
+      "id": "join-context",
+      "name": "Join Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, primary_product: $('Join Context').item.json.primary_name }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-ok",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const NAMES = {\n  \"metal-roof\": \"Standing Seam Metal Roof\",\n  \"shingles-premium\": \"Architectural Shingles\",\n  \"clay-tile\": \"Clay Tile Roof\",\n  \"flat-membrane\": \"Flat Roof Membrane (TPO)\",\n  \"metal-coating\": \"Metal Roof Coating\",\n  \"velocity-runner\": \"Velocity Runner\",\n  \"court-classic\": \"Court Classic\",\n  \"trail-blazer\": \"Trail Blazer GTX\",\n  \"backpack-25l\": \"Everyday Backpack 25L\",\n  \"headphones-aurora\": \"Aurora Wireless Headphones\"\n};\nconst QUESTIONS = {\n  \"metal-roof\": \"quick question \u2014 is the roof you're replacing over 20 years old, or are you already seeing active leaks?\",\n  \"shingles-premium\": \"quick question \u2014 are you planning to stay in the home long-term, or is this mainly about curb appeal before a sale?\",\n  \"clay-tile\": \"quick question \u2014 is your home Mediterranean or Spanish-style, or are you going for that look from scratch?\",\n  \"flat-membrane\": \"quick question \u2014 is this a commercial property, or a flat section over a garage or addition at home?\",\n  \"metal-coating\": \"quick question \u2014 is your current metal roof leaking at the seams, or mainly looking tired and rusty?\",\n  \"velocity-runner\": \"quick question \u2014 are you training for a specific race, or mainly logging daily miles?\",\n  \"court-classic\": \"quick question \u2014 looking for one pair to wear everywhere, or building a small rotation?\",\n  \"trail-blazer\": \"quick question \u2014 mostly local trails, or are you pointing at something bigger like a mountain ultra?\",\n  \"backpack-25l\": \"quick question \u2014 commute-and-gym hybrid, or mainly travel and office days?\",\n  \"headphones-aurora\": \"quick question \u2014 mostly for flights and focus work, or everyday listening?\"\n};\nconst BRANDS = {\n  roofing:    { site: \"Apex Roofing\",     who: \"Dana\" },\n  ecommerce:  { site: \"Northwind Supply\", who: \"Sam\" }\n};\nconst TONE = [\n  \"You are \" + WHO + \" from \" + SITE + \". Write ONE short email (90-140 words).\",\n  \"Rules: sound like a busy, friendly human. No 'I hope this email finds you well', no buzzwords, no exclamation marks.\",\n  \"Short paragraphs. Reference something specific. End with exactly ONE low-pressure question.\",\n  \"Sign off as \" + WHO + \", \" + SITE + \". Plain text only, no subject line, no placeholders.\"\n].join(\"\\n\");\nconst c = $('Join Context').item.json;\nconst SITE = c.site;\nconst WHO = c.who;\nconst prompt = TONE + \"\\n\\nSituation: this person browsed our \" + SITE + \" website\" +\n  (c.product_count > 1 ? \" and looked at \" + c.product_count + \" items: \" + c.product_list_names.join(\", \") + \".\" : \".\") +\n  \" The last thing they clicked was the \" + c.primary_name + \".\" +\n  \"\\nThey just gave us their email. This is our FIRST reply, arriving about a minute later.\" +\n  \"\\n\\nMust include, in this order:\" +\n  \"\\n1. One sentence showing we know what they looked at (the \" + c.primary_name + \").\" +\n  \"\\n2. One genuinely useful, specific tidbit about that item \u2014 a realistic detail from the product, NOT a sales pitch.\" +\n  \"\\n3. A soft mention of the \" + c.similar_name + \" as a worth-considering alternative, one short line.\" +\n  \"\\n4. \" + (QUESTIONS[c.primary] || \"quick question \u2014 what are you mainly comparing us against?\") +\n  \"\\n\\nWrite the email now. No subject line. Just the body.\";\nreturn [{ json: { prompt } }];"
+      },
+      "id": "prompt-e1",
+      "name": "Prompt E1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const c = $('Join Context').item.json;\nconst first = ((c.name || 'there').split(' ')[0]) || 'there';\nconst also = c.product_count > 1 ? \" I saw you also looked at \" + c.product_list_names.join(', ') + \".\" : \"\";\nconst text = \"Hi \" + first + \",\\n\\nThanks for taking a look at the \" + c.primary_name + \" on \" + c.site + \".\" + also + \"\\n\\nA quick note: many people browsing this one end up comparing it with the \" + c.similar_name + \" - it is worth a look if you want a slightly different option.\\n\\nQuick question - what are you mainly comparing us against?\\n\\n- \" + c.who + \", \" + c.site;\nreturn [{ json: { content: [{ type: \"text\", text }] } }];"
+      },
+      "id": "llm-e1",
+      "name": "LLM E1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Config').item.json.WAIT1_SEC }}",
+        "unit": "seconds"
+      },
+      "id": "wait-e1",
+      "name": "Wait E1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Join Context').item.json.site }} <{{ $('Config').item.json.BRAND_EMAIL }}>",
+        "toEmail": "={{ $('Webhook Capture').item.json.body.email }}",
+        "subject": "=Your {{ $('Join Context').item.json.primary_name.toLowerCase() }} \u2014 one quick question",
+        "text": "={{ $('LLM E1').item.json.content[0].text }}",
+        "options": {}
+      },
+      "id": "send-e1",
+      "name": "Send E1",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const BRANDS = {\n  roofing:    { site: \"Apex Roofing\",     who: \"Dana\" },\n  ecommerce:  { site: \"Northwind Supply\", who: \"Sam\" }\n};\nconst TONE = [\n  \"You are \" + WHO + \" from \" + SITE + \". Write ONE short email (90-140 words).\",\n  \"Rules: sound like a busy, friendly human. No 'I hope this email finds you well', no buzzwords, no exclamation marks.\",\n  \"Short paragraphs. Reference something specific. End with exactly ONE low-pressure question.\",\n  \"Sign off as \" + WHO + \", \" + SITE + \". Plain text only, no subject line, no placeholders.\"\n].join(\"\\n\");\nconst c = $('Join Context').item.json;\nconst SITE = c.site;\nconst WHO = c.who;\nconst prompt = TONE + \"\\n\\nThis is FOLLOW-UP #2 (Day 2 tone, but arriving minutes later in this demo) to \" + c.email +\n  \", who looked at the \" + c.primary_name + \" on our site and never replied to our first email.\" +\n  \"\\n\\nMust include:\" +\n  \"\\n1. One casual line acknowledging they might be busy \u2014 zero guilt-tripping.\" +\n  \"\\n2. Shift the angle: pitch the \" + c.similar_name + \" as the alternative, with ONE concrete, believable proof point (a realistic customer story or a specific product detail).\" +\n  \"\\n3. Offer two concrete next-step options and link: \" + $('Config').item.json.BOOKING_LINK +\n  \"\\n\\nWrite the email. No subject line.\";\nreturn [{ json: { prompt } }];"
+      },
+      "id": "prompt-e2",
+      "name": "Prompt E2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const c = $('Join Context').item.json;\nconst first = ((c.name || 'there').split(' ')[0]) || 'there';\nconst link = $('Config').item.json.BOOKING_LINK;\nconst text = \"Hi \" + first + \",\\n\\nJust bumping this up in case you got busy. If the \" + c.primary_name + \" is not quite right, the \" + c.similar_name + \" is the alternative most people pick instead - same quality, slightly different fit.\\n\\nWant to talk it through? You can book a quick call here: \" + link + \"\\n\\nNo pressure either way.\\n\\n- \" + c.who + \", \" + c.site;\nreturn [{ json: { content: [{ type: \"text\", text }] } }];"
+      },
+      "id": "llm-e2",
+      "name": "LLM E2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Config').item.json.WAIT2_MIN }}",
+        "unit": "minutes"
+      },
+      "id": "wait-e2",
+      "name": "Wait E2",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Join Context').item.json.site }} <{{ $('Config').item.json.BRAND_EMAIL }}>",
+        "toEmail": "={{ $('Webhook Capture').item.json.body.email }}",
+        "subject": "=Re: your {{ $('Join Context').item.json.similar_name.toLowerCase() }} option",
+        "text": "={{ $('LLM E2').item.json.content[0].text }}",
+        "options": {}
+      },
+      "id": "send-e2",
+      "name": "Send E2",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2420,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const BRANDS = {\n  roofing:    { site: \"Apex Roofing\",     who: \"Dana\" },\n  ecommerce:  { site: \"Northwind Supply\", who: \"Sam\" }\n};\nconst TONE = [\n  \"You are \" + WHO + \" from \" + SITE + \". Write ONE short email (90-140 words).\",\n  \"Rules: sound like a busy, friendly human. No 'I hope this email finds you well', no buzzwords, no exclamation marks.\",\n  \"Short paragraphs. Reference something specific. End with exactly ONE low-pressure question.\",\n  \"Sign off as \" + WHO + \", \" + SITE + \". Plain text only, no subject line, no placeholders.\"\n].join(\"\\n\");\nconst c = $('Join Context').item.json;\nconst SITE = c.site;\nconst WHO = c.who;\nconst prompt = TONE + \"\\n\\nThis is the FINAL follow-up (Day 5 tone) to \" + c.email + \" about the \" + c.primary_name + \".\" +\n  \"\\n\\nMust include:\" +\n  \"\\n1. Gracefully close the loop: 'last note from me' energy.\" +\n  \"\\n2. Leave the door open with a concrete, low-commitment next step tied to their original interest (the \" + c.primary_name + \").\" +\n  \"\\n3. Mention you'll check back in a month \u2014 seasonal timing makes it feel real.\" +\n  \"\\n\\nWrite the email. No subject line.\";\nreturn [{ json: { prompt } }];"
+      },
+      "id": "prompt-e3",
+      "name": "Prompt E3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const c = $('Join Context').item.json;\nconst first = ((c.name || 'there').split(' ')[0]) || 'there';\nconst link = $('Config').item.json.BOOKING_LINK;\nconst text = \"Hi \" + first + \",\\n\\nLast note from me for now. If the \" + c.primary_name + \" is still on your mind, the door is open - you can grab a time here: \" + link + \"\\n\\nI will check back in a month or so in case timing is better then.\\n\\nThanks again for looking.\\n\\n- \" + c.who + \", \" + c.site;\nreturn [{ json: { content: [{ type: \"text\", text }] } }];"
+      },
+      "id": "llm-e3",
+      "name": "LLM E3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Config').item.json.WAIT3_MIN }}",
+        "unit": "minutes"
+      },
+      "id": "wait-e3",
+      "name": "Wait E3",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Join Context').item.json.site }} <{{ $('Config').item.json.BRAND_EMAIL }}>",
+        "toEmail": "={{ $('Webhook Capture').item.json.body.email }}",
+        "subject": "=Closing the loop (for now)",
+        "text": "={{ $('LLM E3').item.json.content[0].text }}",
+        "options": {}
+      },
+      "id": "send-e3",
+      "name": "Send E3",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3300,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst c = $('Join Context').item.json;\nreturn [{ json: {\n  kind: \"lead\",\n  email: c.email,\n  primary_name: c.primary_name,\n  responded_in_sec: Math.max(5, Math.round((Date.now() - c.capture_ts) / 1000)),\n  ts: Date.now()\n}}];"
+      },
+      "id": "compute-lead-record",
+      "name": "Compute Lead Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "storeId": {
+          "__rl": true,
+          "value": "leaddemo",
+          "mode": "name"
+        },
+        "operation": "create",
+        "fields": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "kind": "lead",
+            "email": "={{ $json.email }}",
+            "primary_name": "={{ $json.primary_name }}",
+            "responded_in_sec": "={{ $json.responded_in_sec }}",
+            "ts": "={{ $json.ts }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        }
+      },
+      "id": "save-lead",
+      "name": "Save Lead",
+      "type": "n8n-nodes-base.dataStore",
+      "typeVersion": 1,
+      "position": [
+        3740,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Track": {
+      "main": [
+        [
+          {
+            "node": "Save Click",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Capture": {
+      "main": [
+        [
+          {
+            "node": "Get Clicks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Clicks": {
+      "main": [
+        [
+          {
+            "node": "Join Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join Context": {
+      "main": [
+        [
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond OK": {
+      "main": [
+        [
+          {
+            "node": "Prompt E1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt E1": {
+      "main": [
+        [
+          {
+            "node": "LLM E1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM E1": {
+      "main": [
+        [
+          {
+            "node": "Wait E1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait E1": {
+      "main": [
+        [
+          {
+            "node": "Send E1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send E1": {
+      "main": [
+        [
+          {
+            "node": "Prompt E2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt E2": {
+      "main": [
+        [
+          {
+            "node": "LLM E2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM E2": {
+      "main": [
+        [
+          {
+            "node": "Wait E2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait E2": {
+      "main": [
+        [
+          {
+            "node": "Send E2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send E2": {
+      "main": [
+        [
+          {
+            "node": "Prompt E3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt E3": {
+      "main": [
+        [
+          {
+            "node": "LLM E3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM E3": {
+      "main": [
+        [
+          {
+            "node": "Wait E3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait E3": {
+      "main": [
+        [
+          {
+            "node": "Send E3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send E3": {
+      "main": [
+        [
+          {
+            "node": "Compute Lead Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Lead Record": {
+      "main": [
+        [
+          {
+            "node": "Save Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
