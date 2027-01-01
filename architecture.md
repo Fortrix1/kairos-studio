@@ -23,8 +23,9 @@ e-commerce brands. One codebase, three experiences:
    pitch-page dashboard, polled every 5s. Clicking a row opens a masked lead
    summary and a product-specific recovery-email preview.
 5. The free-audit contact form saves the request first, then sends an owner notification through
-   Gmail SMTP when `SMTP_USER` and `SMTP_PASS` are configured. Email failure is logged but does
-   not discard the saved lead.
+   a Google Apps Script HTTPS relay when `EMAIL_RELAY_URL` and `EMAIL_RELAY_SECRET` are configured.
+   SMTP remains an optional fallback for local or paid hosting because Render Free blocks SMTP
+   ports. Email failure is logged but does not discard the saved lead.
 
 In production the same events go to an n8n webhook chain (`/track` + `/capture`)
 with an LLM filling phrasing and Gmail sending on timers — the site is just an

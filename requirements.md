@@ -25,7 +25,8 @@
   the live lead/contact system; booking CTAs use the owner's Google Calendar appointment page
   so prospects choose a time instead of calling unexpectedly.
 - After a contact request is saved, send an owner notification to `getkariosstudio@gmail.com`
-  through server-side Gmail SMTP using an App Password; never expose SMTP credentials in the browser.
+  through a Google Apps Script HTTPS relay because Render Free blocks outbound SMTP ports; never
+  expose the relay secret in the browser.
 - Use the supplied Kairos Studio wordmark in the website header, footer, and project branding.
 - Dashboard seeded with 4 sample recovered leads so the feed is alive on first load;
   real captures appear at the top tagged with their real response time.
