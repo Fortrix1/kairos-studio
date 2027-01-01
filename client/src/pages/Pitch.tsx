@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-const CALENDLY_URL = "https://calendly.com/"; // TODO: replace with your Calendly link
+const BOOKING_URL = "https://calendar.app.google/d5aGh9QLvdXfjy4m7";
 
 function itemName(demo: DemoKind, id: string | null): string {
   if (!id) return "—";
@@ -278,7 +278,7 @@ const FAQS = [
 ];
 
 
-const CONTACT_EMAIL = "hello@kairosstudio.com"; // TODO: replace with your real inbox
+const CONTACT_EMAIL = "getkariosstudio@gmail.com";
 
 function ContactForm() {
   const [form, setForm] = useState({
@@ -415,15 +415,7 @@ export default function Pitch() {
       {/* Nav */}
       <header className="sticky top-0 z-40 border-b border-zinc-950/10 bg-[#f7f5f0]/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-600 text-lg font-black text-white">
-              K
-            </span>
-            <span className="leading-none">
-              <span className="block text-sm font-black tracking-[0.18em]">KAIROS</span>
-              <span className="block text-[10px] tracking-[0.3em] text-zinc-500">STUDIO</span>
-            </span>
-          </span>
+          <img src="/kairos-logo.png" alt="Kairos Studio" className="h-10 w-auto max-w-[190px] object-contain" />
           <nav className="hidden items-center gap-7 text-sm font-medium text-zinc-600 md:flex">
             <a href="#how" className="hover:text-zinc-950">How it works</a>
             <a href="#dashboard" className="hover:text-zinc-950">Live dashboard</a>
@@ -431,7 +423,7 @@ export default function Pitch() {
             <a href="#faq" className="hover:text-zinc-950">FAQ</a>
             <a href="#contact" className="hover:text-zinc-950">Contact</a>
           </nav>
-          <a href={CALENDLY_URL} target="_blank" rel="noreferrer">
+          <a href={BOOKING_URL} target="_blank" rel="noreferrer">
             <Button className="bg-zinc-950 text-white hover:bg-zinc-800">
               <CalendarClock className="mr-1.5 h-4 w-4" /> Book a call
             </Button>
@@ -714,7 +706,7 @@ export default function Pitch() {
                   </li>
                 ))}
               </ul>
-              <a href={CALENDLY_URL} target="_blank" rel="noreferrer" className="mt-6 block">
+              <a href={BOOKING_URL} target="_blank" rel="noreferrer" className="mt-6 block">
                 <Button
                   className={cn(
                     "w-full py-3 font-semibold",
@@ -731,7 +723,7 @@ export default function Pitch() {
         </div>
         <p className="mt-4 text-center text-sm text-zinc-500">
           Every plan starts with the same 20-minute walkthrough of your current traffic —{" "}
-          <a href={CALENDLY_URL} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 underline underline-offset-2">
+          <a href={BOOKING_URL} target="_blank" rel="noreferrer" className="font-semibold text-orange-700 underline underline-offset-2">
             book a call
           </a>{" "}
           and we'll map your first similarity pairs live.
@@ -786,7 +778,7 @@ export default function Pitch() {
                 {CONTACT_EMAIL}
               </a>
               <a
-                href={CALENDLY_URL}
+                href={BOOKING_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-[#f7f5f0] px-5 py-4 font-semibold transition hover:border-orange-400"
@@ -805,18 +797,10 @@ export default function Pitch() {
 
       <footer className="bg-zinc-950 py-10 text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-600 text-lg font-black">
-              K
-            </span>
-            <span className="leading-none">
-              <span className="block text-sm font-black tracking-[0.18em]">KAIROS</span>
-              <span className="block text-[10px] tracking-[0.3em] text-zinc-500">STUDIO</span>
-            </span>
-          </span>
+          <img src="/kairos-logo.png" alt="Kairos Studio" className="h-10 w-auto max-w-[190px] rounded bg-white object-contain" />
           <p className="text-sm text-zinc-400">
             Browse-abandonment recovery for services & e-commerce.{" "}
-            <a href={CALENDLY_URL} target="_blank" rel="noreferrer" className="font-semibold text-orange-400 underline underline-offset-2">
+            <a href={BOOKING_URL} target="_blank" rel="noreferrer" className="font-semibold text-orange-400 underline underline-offset-2">
               Book a call →
             </a>
           </p>

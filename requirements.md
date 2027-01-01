@@ -12,7 +12,7 @@
     angle; #3 soft close. Templates with variables + similarity map defined first.
   - Pitch-page dashboard shows recovered lead: email, viewed count, last item,
     response time, and a clickable personalized recovery-email preview.
-  - Pricing section with "Book a call" (Calendly placeholder link to be replaced).
+  - Pricing section and contact area link "Book a call" to the owner's Google Calendar booking page.
 - Don't over-claim: reference browsing lightly, once per email.
 
 ## Decisions
@@ -21,6 +21,12 @@
   moment works end-to-end today. Production n8n version documented in architecture.md.
 - Emails are shown as an in-page preview after capture (demo mode) rather than sent;
   structure mirrors the real timed sequence.
+- Contact/audit requests use `getkariosstudio@gmail.com` as the public inbox and are stored in
+  the live lead/contact system; booking CTAs use the owner's Google Calendar appointment page
+  so prospects choose a time instead of calling unexpectedly.
+- After a contact request is saved, send an owner notification to `getkariosstudio@gmail.com`
+  through server-side Gmail SMTP using an App Password; never expose SMTP credentials in the browser.
+- Use the supplied Kairos Studio wordmark in the website header, footer, and project branding.
 - Dashboard seeded with 4 sample recovered leads so the feed is alive on first load;
   real captures appear at the top tagged with their real response time.
 - Product photos AI-generated (10 used; watch/sunglasses cut after hitting the daily

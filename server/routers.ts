@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
+import { notifyOwnerOfContactRequest } from "./emailNotifications";
 import {
   getSessionClicks,
   getSessionCreatedAt,
@@ -109,6 +110,12 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         const { id } = await insertContactRequest(input);
+        try {
+          await notifyOwnerOfContactRequest(input);
+        } catch (error) {
+          // Never lose a lead because an email provider is temporarily unavailable.
+          console.error("[email] owner notification failed:", error);
+        }
         return { id, ok: true as const };
       }),
   }),

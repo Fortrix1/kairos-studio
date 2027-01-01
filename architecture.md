@@ -19,9 +19,12 @@ e-commerce brands. One codebase, three experiences:
 3. Capture joins the session's full click trail, picks primary (last/most recent)
    + similar item from the hardcoded similarity map (`shared/catalog.ts`), and
    builds a 3-email sequence from fixed templates filled with product facts.
-4. The lead row (email, viewed count, last item, responded-in-seconds) appears on
-   the pitch-page dashboard, polled every 5s. Clicking a row opens a masked lead
+4. The lead row (email, viewed count, last item, responded-in-seconds) appears on the
+   pitch-page dashboard, polled every 5s. Clicking a row opens a masked lead
    summary and a product-specific recovery-email preview.
+5. The free-audit contact form saves the request first, then sends an owner notification through
+   Gmail SMTP when `SMTP_USER` and `SMTP_PASS` are configured. Email failure is logged but does
+   not discard the saved lead.
 
 In production the same events go to an n8n webhook chain (`/track` + `/capture`)
 with an LLM filling phrasing and Gmail sending on timers — the site is just an
@@ -36,6 +39,10 @@ runs end-to-end in one deploy.
 - **Typography:** Space Grotesk display + Inter body.
 - **Brand essence:** "Kairos — we turn lookers into leads." Precise, calm, a little smug.
 - **Wordmark:** bold K in an orange square + KAIROS STUDIO letterspaced.
+- **Current logo asset:** the supplied cropped Kairos Studio wordmark is used in the pitch-page
+  header/footer and project branding. Booking CTAs point to the Google Calendar appointment page
+  (`https://calendar.app.google/d5aGh9QLvdXfjy4m7`); audit/contact mail is shown as
+  `getkariosstudio@gmail.com`.
 
 ## Stack
 React 19 + Vite + Tailwind 4 + wouter (client/src), Express + tRPC + Drizzle/MySQL (server),
