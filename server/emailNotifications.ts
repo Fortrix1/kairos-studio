@@ -26,6 +26,9 @@ export async function notifyOwnerOfContactRequest(input: ContactNotification): P
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_SECURE,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
   });
 

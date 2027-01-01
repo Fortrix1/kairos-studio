@@ -110,12 +110,11 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         const { id } = await insertContactRequest(input);
-        try {
-          await notifyOwnerOfContactRequest(input);
-        } catch (error) {
+        // Confirm the form immediately; a slow SMTP provider must not make the visitor wait.
+        void notifyOwnerOfContactRequest(input).catch((error) => {
           // Never lose a lead because an email provider is temporarily unavailable.
           console.error("[email] owner notification failed:", error);
-        }
+        });
         return { id, ok: true as const };
       }),
   }),
